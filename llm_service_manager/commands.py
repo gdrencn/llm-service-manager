@@ -2,7 +2,10 @@
 
 import shlex
 from dataclasses import dataclass
+from pathlib import Path
 
+from .client_env import pull_host
+from .paths import OLLAMA_DROPIN
 from .presentation import boundary, render, rich, t
 
 OLLAMA_UNSLOTH_27B = "hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL"
@@ -197,6 +200,11 @@ def execute(backend, c, items=None):
             "-u",
             user.pw_name,
             "--",
+            *(
+                ["env", "OLLAMA_HOST=" + pull_host(c, Path(OLLAMA_DROPIN).exists())]
+                if b == "ollama" and cmd.startswith("ollama pull ")
+                else []
+            ),
             "bash",
             "-o",
             "pipefail",

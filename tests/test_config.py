@@ -296,6 +296,12 @@ class ConfigTests(unittest.TestCase):
 
 
 class FakeOps:
+    def client_shell(self, user, action, change):
+        from llm_service_manager.client_env import update_rc
+
+        self.state.mkdir(exist_ok=True, parents=True)
+        return update_rc(self.state / ".bashrc", action, change)
+
     def snapshot_runtime(self, *args):
         return None
 

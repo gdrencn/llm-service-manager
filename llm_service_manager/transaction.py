@@ -2,6 +2,7 @@
 
 import base64
 import json
+import re
 import stat
 from pathlib import Path
 
@@ -65,6 +66,21 @@ def read_recovery(path):
             rollback_config(txn["ollama_model"])
         if "ollama_restored" in txn and type(txn["ollama_restored"]) is not bool:
             raise ValueError("事务模型补偿状态无效")
+        if "client_shell" in txn:
+            shell = txn["client_shell"]
+            if not isinstance(shell, dict) or not re.fullmatch(
+                r"[a-z_][a-z0-9_-]*", shell.get("user", "")
+            ):
+                raise ValueError("事务终端用户无效")
+            change = shell.get("change")
+            if (
+                not isinstance(change, dict)
+                or not all(isinstance(change.get(k), str) for k in ("old", "new"))
+                or not all(
+                    type(change.get(k)) is bool for k in ("separator", "created")
+                )
+            ):
+                raise ValueError("事务终端配置格式错误")
         config_path = txn.get("config_path", str(CONFIG))
         if not isinstance(config_path, str) or not Path(config_path).is_absolute():
             raise ValueError("事务配置路径无效")

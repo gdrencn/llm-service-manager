@@ -1,6 +1,8 @@
 """Official systemd commands and backend APIs. No daemon or inference proxy."""
 
+import json
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -21,6 +23,31 @@ from .storage import read_config
 
 
 class Services(Operations):
+    def client_shell(self, user, action, change):
+        # The home directory is user-controlled. Drop root before reading or writing it.
+        root = str(Path(__file__).resolve().parent.parent)
+        script = (
+            f"import sys; sys.path.insert(0, {root!r}); "
+            "from llm_service_manager.client_env import shell_entry; shell_entry()"
+        )
+        result = self.run(
+            [
+                "sudo",
+                "-H",
+                "-u",
+                user,
+                "--",
+                sys.executable,
+                "-I",
+                "-c",
+                script,
+                action,
+                json.dumps(change),
+            ]
+        )
+        if action == "plan":
+            return json.loads(result.stdout)
+
     def snapshot_runtime(self, config_path, active):
         from .model_transaction import runtime_snapshot
 

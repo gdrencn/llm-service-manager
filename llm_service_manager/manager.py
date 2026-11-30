@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from .adapters import native
+from .client_env import block
 from .config import Error, model, value
 from .config_document import encode, for_backend
 from .execution import report_outcome
@@ -147,6 +148,12 @@ def switch(c, b, expected, ops=None, config_path=CONFIG):
                 ),
             )
             ops.boot_target(b, value(c, "autostart"))
+            user = c["runtime"]["user"]
+            change = ops.client_shell(user, "plan", block(c))
+            if change["old"] != change["new"]:
+                txn["client_shell"] = {"user": user, "change": change}
+                atomic(pending, json.dumps(txn))
+                ops.client_shell(user, "apply", change)
             ops.write(config_path, files[str(config_path)])
             atomic(state / "last-success.json", json.dumps(txn))
             pending.unlink()
@@ -200,6 +207,9 @@ def recover(ops=None, lock=True):
         txn["ollama_restored"] = True
         atomic(p, json.dumps(txn))
         ops.stop()
+    if "client_shell" in txn:
+        shell = txn["client_shell"]
+        ops.client_shell(shell["user"], "restore", shell["change"])
     ops.clear_new_boot_links(txn)
     for path, data in restored.items():
         ops.event("restore", path=path)

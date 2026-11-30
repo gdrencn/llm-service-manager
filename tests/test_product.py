@@ -190,6 +190,10 @@ class ProductTests(unittest.TestCase):
                     ),
                 ),
                 patch("llm_service_manager.execution.Operations") as ops,
+                patch(
+                    "llm_service_manager.commands.pull_host",
+                    return_value="127.0.0.1:55555",
+                ),
                 patch("subprocess.Popen") as popen,
                 patch("os.read", return_value=b""),
                 patch("sys.stdout", io.StringIO()),
@@ -217,6 +221,11 @@ class ProductTests(unittest.TestCase):
                             "-u",
                             "user",
                             "--",
+                            *(
+                                ["env", "OLLAMA_HOST=127.0.0.1:55555"]
+                                if call.args[0][-1].startswith("ollama pull ")
+                                else []
+                            ),
                             "bash",
                             "-o",
                             "pipefail",
